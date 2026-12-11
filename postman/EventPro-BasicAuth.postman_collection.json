@@ -1,0 +1,432 @@
+{
+  "info": {
+    "name": "EventPro - Basic Auth",
+    "description": "HTTP Basic collection for the EventPro API (/api/v1). Import it, start the app locally, adjust the variables, then run the folders in order: public, organizer, client, agent, admin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "adminEmail", "value": "admin@eventpro.dev" },
+    { "key": "adminPassword", "value": "Admin@123" },
+    { "key": "organizerEmail", "value": "orga@eventpro.dev" },
+    { "key": "organizerPassword", "value": "Orga@123" },
+    { "key": "agentEmail", "value": "agent@eventpro.dev" },
+    { "key": "agentPassword", "value": "Agent@123" },
+    { "key": "clientEmail", "value": "client@eventpro.dev" },
+    { "key": "clientPassword", "value": "Client@123" },
+    { "key": "eventId", "value": "1" },
+    { "key": "ticketCategoryId", "value": "1" },
+    { "key": "reference", "value": "REPLACE_WITH_A_RESERVATION_REFERENCE" },
+    { "key": "idempotencyKey", "value": "REPLACE_WITH_A_PAYMENT_IDEMPOTENCY_KEY" },
+    { "key": "ticketCode", "value": "REPLACE_WITH_A_TICKET_CODE" }
+  ],
+  "item": [
+    {
+      "name": "00 - Authentication",
+      "item": [
+        {
+          "name": "Who am I (client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/me",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Who am I (anonymous, expects 401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Public",
+      "item": [
+        {
+          "name": "List events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events"
+          }
+        },
+        {
+          "name": "Event detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Organizer",
+      "item": [
+        {
+          "name": "Create event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('eventId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman event\",\n  \"description\": \"Created from the collection\",\n  \"location\": \"Main hall\",\n  \"startDate\": \"2030-06-01T18:00:00Z\",\n  \"salesOpeningDate\": \"2030-01-01T00:00:00Z\",\n  \"salesClosingDate\": \"2030-05-31T18:00:00Z\",\n  \"capacity\": 100\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/events",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{organizerEmail}}" },
+                { "key": "password", "value": "{{organizerPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "My events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/organizers/me/events",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{organizerEmail}}" },
+                { "key": "password", "value": "{{organizerPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Attach ticket category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('ticketCategoryId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Standard\",\n  \"unitPrice\": 50.00,\n  \"totalQuantity\": 100,\n  \"maxQuotaPerClient\": 4\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/ticket-categories",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{organizerEmail}}" },
+                { "key": "password", "value": "{{organizerPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Publish event",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/publish",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{organizerEmail}}" },
+                { "key": "password", "value": "{{organizerPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sales dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/organizers/me/dashboard/sales",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{organizerEmail}}" },
+                { "key": "password", "value": "{{organizerPassword}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Client",
+      "item": [
+        {
+          "name": "Create reservation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('reference', body.reference);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"reservationLines\": [\n    { \"eventTicketCategoryId\": {{ticketCategoryId}}, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/reservations",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Read reservation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Initiate payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('idempotencyKey', body.idempotencyKey);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Confirm payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"{{idempotencyKey}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment/confirm",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Read payment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel reservation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/cancel",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Client profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/clients/me",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{clientEmail}}" },
+                { "key": "password", "value": "{{clientPassword}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Agent",
+      "item": [
+        {
+          "name": "Check-in scan",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{ticketCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/check-in/scan",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{agentEmail}}" },
+                { "key": "password", "value": "{{agentPassword}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Admin",
+      "item": [
+        {
+          "name": "Admin overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{adminEmail}}" },
+                { "key": "password", "value": "{{adminPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reservation history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/reservations",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{adminEmail}}" },
+                { "key": "password", "value": "{{adminPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/users",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{adminEmail}}" },
+                { "key": "password", "value": "{{adminPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Organizer profile (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/organizers/1",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{adminEmail}}" },
+                { "key": "password", "value": "{{adminPassword}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Client profile (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/clients/1",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{adminEmail}}" },
+                { "key": "password", "value": "{{adminPassword}}" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

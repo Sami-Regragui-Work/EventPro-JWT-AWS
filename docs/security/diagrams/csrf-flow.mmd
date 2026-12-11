@@ -1,0 +1,8 @@
+sequenceDiagram
+    participant V as Victime
+    participant M as Site malveillant
+    participant A as API EventPro
+    V->>M: visite
+    M-->>V: img src=API
+    V->>A: requete + cookie JSESSIONID
+    A-->>V: action executee si pas de protection CSRF

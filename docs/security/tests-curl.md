@@ -1,0 +1,162 @@
+# EventPro security tests with cURL
+
+All routes are under `/api/v1`. Authentication is HTTP Basic; the API is stateless (no cookie, no CSRF token).
+Start the app locally first:
+
+```bash
+./mvnw spring-boot:run
+# or
+java -jar target/eventpro_api-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
+```
+
+Export the variables used below:
+
+```bash
+export BASE=http://localhost:8080
+export ADMIN='admin@eventpro.dev:Admin@123'
+export ORGA='orga@eventpro.dev:Orga@123'
+export AGENT='agent@eventpro.dev:Agent@123'
+export CLIENT='client@eventpro.dev:Client@123'
+```
+
+## Access matrix (T01 - T13)
+
+Each command prints the HTTP status so it can be compared with the expected value.
+
+```bash
+# T01 anonymous can list events -> 200
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/v1/events"
+
+# T02 identity without credentials -> 401
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/v1/auth/me"
+
+# T03 wrong password -> 401
+curl -s -o /dev/null -w '%{http_code}\n' -u 'client@eventpro.dev:Wrong@123' "$BASE/api/v1/auth/me"
+
+# T04 unknown user -> 401
+curl -s -o /dev/null -w '%{http_code}\n' -u 'ghost@eventpro.dev:Whatever@123' "$BASE/api/v1/auth/me"
+
+# T05 client identity -> 200
+curl -s -o /dev/null -w '%{http_code}\n' -u "$CLIENT" "$BASE/api/v1/auth/me"
+
+# T06 organizer creates an event -> 201
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ORGA" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"cURL event","location":"Main hall","startDate":"2030-06-01T18:00:00Z","salesOpeningDate":"2030-01-01T00:00:00Z","salesClosingDate":"2030-05-31T18:00:00Z","capacity":100}' \
+  "$BASE/api/v1/events"
+
+# T07 client creates an event -> 403
+curl -s -o /dev/null -w '%{http_code}\n' -u "$CLIENT" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"forbidden","location":"Main hall","startDate":"2030-06-01T18:00:00Z","salesOpeningDate":"2030-01-01T00:00:00Z","salesClosingDate":"2030-05-31T18:00:00Z","capacity":100}' \
+  "$BASE/api/v1/events"
+
+# T08 client creates a reservation -> 201 (replace EVENT_ID / CATEGORY_ID, see below)
+curl -s -o /dev/null -w '%{http_code}\n' -u "$CLIENT" \
+  -H 'Content-Type: application/json' \
+  -d "{\"eventId\":$EVENT_ID,\"reservationLines\":[{\"eventTicketCategoryId\":$CATEGORY_ID,\"quantity\":1}]}" \
+  "$BASE/api/v1/reservations"
+
+# T09 organizer creates a reservation -> 403
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ORGA" \
+  -H 'Content-Type: application/json' \
+  -d "{\"eventId\":$EVENT_ID,\"reservationLines\":[{\"eventTicketCategoryId\":$CATEGORY_ID,\"quantity\":1}]}" \
+  "$BASE/api/v1/reservations"
+
+# T10 agent scans a ticket -> 200 (replace TICKET_CODE)
+curl -s -o /dev/null -w '%{http_code}\n' -u "$AGENT" \
+  -H 'Content-Type: application/json' \
+  -d "{\"code\":\"$TICKET_CODE\"}" \
+  "$BASE/api/v1/check-in/scan"
+
+# T11 client scans a ticket -> 403
+curl -s -o /dev/null -w '%{http_code}\n' -u "$CLIENT" \
+  -H 'Content-Type: application/json' \
+  -d '{"code":"whatever"}' \
+  "$BASE/api/v1/check-in/scan"
+
+# T12 admin overview -> 200
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ADMIN" "$BASE/api/v1/admin/dashboard"
+
+# T13 organizer overview -> 403
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ORGA" "$BASE/api/v1/admin/dashboard"
+```
+
+## Prepare data for T08 - T10
+
+```bash
+# 1. Organizer creates an event and keeps its id
+EVENT_ID=$(curl -s -u "$ORGA" -H 'Content-Type: application/json' \
+  -d '{"title":"cURL event","location":"Main hall","startDate":"2030-06-01T18:00:00Z","salesOpeningDate":"2020-01-01T00:00:00Z","salesClosingDate":"2030-05-31T18:00:00Z","capacity":100}' \
+  "$BASE/api/v1/events" | sed -E 's/.*"id":([0-9]+).*/\1/')
+echo "EVENT_ID=$EVENT_ID"
+
+# 2. Attach a ticket category and keep its id
+CATEGORY_ID=$(curl -s -u "$ORGA" -H 'Content-Type: application/json' \
+  -d '{"name":"Standard","unitPrice":50.00,"totalQuantity":100,"maxQuotaPerClient":4}' \
+  "$BASE/api/v1/events/$EVENT_ID/ticket-categories" | sed -E 's/.*"id":([0-9]+).*/\1/')
+echo "CATEGORY_ID=$CATEGORY_ID"
+
+# 3. Publish the event
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ORGA" -X POST "$BASE/api/v1/events/$EVENT_ID/publish"
+
+# 4. Client reserves, pays and confirms; then read the ticket codes from the payment response
+REFERENCE=$(curl -s -u "$CLIENT" -H 'Content-Type: application/json' \
+  -d "{\"eventId\":$EVENT_ID,\"reservationLines\":[{\"eventTicketCategoryId\":$CATEGORY_ID,\"quantity\":1}]}" \
+  "$BASE/api/v1/reservations" | sed -E 's/.*"reference":"([^"]+)".*/\1/')
+echo "REFERENCE=$REFERENCE"
+
+IDEMPOTENCY=$(curl -s -u "$CLIENT" -X POST "$BASE/api/v1/reservations/$REFERENCE/payment" \
+  | sed -E 's/.*"idempotencyKey":"([^"]+)".*/\1/')
+echo "IDEMPOTENCY=$IDEMPOTENCY"
+
+curl -s -u "$CLIENT" -H 'Content-Type: application/json' \
+  -d "{\"idempotencyKey\":\"$IDEMPOTENCY\"}" \
+  "$BASE/api/v1/reservations/$REFERENCE/payment/confirm"
+```
+
+Ticketed codes are returned by the confirmation flow (tickets are issued on confirmation); copy one into `TICKET_CODE`.
+
+## Ownership / BOLA checks
+
+```bash
+# The organizer who owns EVENT_ID can list its categories -> 200
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ORGA" "$BASE/api/v1/events/$EVENT_ID/ticket-categories"
+
+# Another organizer gets 404 (not 403): the resource is hidden
+curl -s -o /dev/null -w '%{http_code}\n' -u 'other:Other@123' "$BASE/api/v1/events/$EVENT_ID/ticket-categories"
+
+# A client who does not own REFERENCE gets 404 on read / payment / cancel
+curl -s -o /dev/null -w '%{http_code}\n' -u 'other:Other@123' "$BASE/api/v1/reservations/$REFERENCE"
+curl -s -o /dev/null -w '%{http_code}\n' -u 'other:Other@123' "$BASE/api/v1/reservations/$REFERENCE/payment"
+curl -s -o /dev/null -w '%{http_code}\n' -u 'other:Other@123' -X POST "$BASE/api/v1/reservations/$REFERENCE/cancel"
+
+# The admin can read a client reservation and its payment (P5), but cannot initiate a payment
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ADMIN" "$BASE/api/v1/reservations/$REFERENCE"
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ADMIN" "$BASE/api/v1/reservations/$REFERENCE/payment"
+curl -s -o /dev/null -w '%{http_code}\n' -u "$ADMIN" -X POST "$BASE/api/v1/reservations/$REFERENCE/payment"
+```
+
+## Error contract
+
+```bash
+# 401: WWW-Authenticate + JSON body
+curl -si "$BASE/api/v1/auth/me"
+
+# 403: authenticated but not allowed
+curl -si -u "$CLIENT" "$BASE/api/v1/admin/dashboard"
+
+# Public detail is open, sub-resources are not
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/v1/events/$EVENT_ID"          # 200
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/v1/events/$EVENT_ID/promotions" # 401 (anonymous)
+```
+
+Both 401 bodies are identical for an unknown user and a wrong password (no user enumeration); only `timestamp` differs.
+
+## Swagger
+
+```bash
+curl -s "$BASE/v3/api-docs" | head -c 400
+```
+
+The document declares the `basicAuth` HTTP Basic scheme; use the Swagger UI **Authorize** button with any account from the table above.

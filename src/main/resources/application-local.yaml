@@ -1,0 +1,15 @@
+spring:
+  config:
+    import: optional:file:.env[.properties]
+
+app:
+  database:
+    host: localhost
+    auto-create: true
+  dev-accounts:
+    enabled: true
+    accounts:
+      - { email: admin@eventpro.dev,  password: "Admin@123",  role: ADMIN }
+      - { email: orga@eventpro.dev,   password: "Orga@123",   role: ORGANIZER }
+      - { email: agent@eventpro.dev,  password: "Agent@123",  role: AGENT_CONTROLE }
+      - { email: client@eventpro.dev, password: "Client@123", role: CLIENT }

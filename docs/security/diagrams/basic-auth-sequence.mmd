@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant C as Client
+    participant B as BasicAuthenticationFilter
+    participant D as DaoAuthenticationProvider
+    participant U as DatabaseUserDetailsService
+    participant E as BCryptPasswordEncoder
+    participant R as Controleur
+    C->>B: Authorization: Basic ...
+    B->>B: decoder email:motdepasse
+    B->>U: loadUserByUsername(email)
+    U-->>B: EventProUserDetails (hash)
+    B->>D: authenticate
+    D->>E: matches(motdepasse, hash)
+    E-->>D: true/false
+    D-->>B: Authentication(ROLE_*)
+    B->>R: requete autorisee

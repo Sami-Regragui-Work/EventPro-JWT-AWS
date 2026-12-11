@@ -1,0 +1,12 @@
+flowchart TD
+    R[Requete HTTP] --> B{En-tete Authorization ?}
+    B -->|non| P{Chemin public ?}
+    P -->|oui| OK[Controleur]
+    P -->|non| E401[401 JSON]
+    B -->|oui| AUTH[Verifier utilisateur + BCrypt]
+    AUTH -->|echec| E401
+    AUTH -->|succes| ROLE{Role autorise ?}
+    ROLE -->|non| E403[403 JSON]
+    ROLE -->|oui| OWN{Proprietaire de l'objet ?}
+    OWN -->|non| E404[404 JSON]
+    OWN -->|oui| OK

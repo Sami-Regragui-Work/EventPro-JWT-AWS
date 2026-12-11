@@ -1,0 +1,62 @@
+jenkins:
+  systemMessage: "EventPro CI/CD - build, tests, JaCoCo, SonarQube"
+  numExecutors: 2
+  mode: NORMAL
+  scmCheckoutRetryCount: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+tool:
+  jdk:
+    installations:
+      - name: "temurin-25"
+        home: "/opt/jdk-25"
+
+unclassified:
+  location:
+    url: http://localhost:8081/
+    adminAddress: eventpro-ci@local
+  mailer:
+    smtpHost: mailpit
+    smtpPort: 1025
+    useSsl: false
+  # The extended email publisher (emailext step) keeps its own SMTP account and
+  # does not fall back to the core mailer: left blank it dials localhost:25.
+  email-ext:
+    mailAccount:
+      address: eventpro-ci@local
+      smtpHost: mailpit
+      smtpPort: "1025"
+      useSsl: false
+      useTls: false
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: false
+    installations:
+      - name: "sonarqube"
+        serverUrl: "http://sonarqube:9000"
+        credentialsId: "sonar-token"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "sonar-token"
+              secret: "${SONAR_TOKEN}"     # resolved from /run/secrets/SONAR_TOKEN
+              description: "SonarQube analysis token"
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: "github-deploy-key"
+              username: "git"
+              description: "GitHub deploy key (read-only)"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${GITHUB_DEPLOY_KEY}"   # resolved from /run/secrets/GITHUB_DEPLOY_KEY

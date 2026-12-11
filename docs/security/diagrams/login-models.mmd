@@ -1,0 +1,9 @@
+flowchart LR
+    subgraph Form Login
+        F1[Navigateur] --> F2[Session + JSESSIONID]
+        F2 --> F3[CSRF obligatoire]
+    end
+    subgraph HTTP Basic
+        B1[API / SPA / cURL] --> B2[Authorization a chaque requete]
+        B2 --> B3[Sans etat, sans CSRF]
+    end

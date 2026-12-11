@@ -1,0 +1,11 @@
+flowchart LR
+    C[Client] --> DF[DelegatingFilterProxy]
+    DF --> SF[SecurityFilterChain]
+    SF --> A[AuthenticationFilter]
+    A --> AZ[AuthorizationFilter]
+    AZ -->|autorise| DS[DispatcherServlet]
+    AZ -->|401| EP[RestAuthenticationEntryPoint]
+    AZ -->|403| AD[RestAccessDeniedHandler]
+    DS --> C
+    EP --> C
+    AD --> C

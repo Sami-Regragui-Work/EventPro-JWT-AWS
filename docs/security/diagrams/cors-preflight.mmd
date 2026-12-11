@@ -1,0 +1,7 @@
+sequenceDiagram
+    participant SPA as Angular 4200
+    participant API as API 8080
+    SPA->>API: OPTIONS avec Origin et Access-Control-Request-Method
+    API-->>SPA: 200 avec Allow-Origin/Methods/Headers
+    SPA->>API: POST avec Authorization
+    API-->>SPA: 201 avec Allow-Origin

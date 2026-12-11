@@ -1,0 +1,169 @@
+name: eventpro-ci
+
+services:
+  jenkins:
+    image: eventpro-jenkins:lts
+    build:
+      context: ./jenkins
+      dockerfile: Dockerfile
+    container_name: jenkins
+    restart: unless-stopped
+    ports:
+      - "${JENKINS_HTTP_PORT:-8081}:8080"
+    environment:
+      CASC_JENKINS_CONFIG: /usr/share/jenkins/ref/casc.yaml
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false
+      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    secrets:
+      - JENKINS_ADMIN_PASSWORD
+      - SONAR_TOKEN
+      - GITHUB_DEPLOY_KEY
+    group_add:
+      - "${DOCKER_GID:-986}"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - type: bind
+        source: ${JAVA_HOME:-${HOME}/.jdks/temurin-25.0.5}
+        target: /opt/jdk-25
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./jenkins/casc.yaml
+        target: /usr/share/jenkins/ref/casc.yaml
+        read_only: true
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fsS http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'" ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    restart: unless-stopped
+    ports:
+      - "${SONAR_HTTP_PORT:-9000}:9000"
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonarqube_db
+      SONAR_JDBC_USERNAME: sonarqube
+    secrets:
+      - SONAR_JDBC_PASSWORD
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        export SONAR_JDBC_PASSWORD="$$(cat /run/secrets/SONAR_JDBC_PASSWORD)"
+        exec /opt/sonarqube/docker/entrypoint.sh
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 524288
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+        
+  sonar-init:
+    image: sonarqube:community
+    container_name: sonar-init
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        NEW="$$(cat /run/secrets/SONAR_ADMIN_PASSWORD)"
+        API=http://sonarqube:9000
+        until curl -fsS "$$API/api/system/status" | grep -q '"status":"UP"'; do
+          echo "waiting for SonarQube..."
+          sleep 3
+        done
+        if curl -fsS -u "admin:$$NEW" "$$API/api/authentication/validate" | grep -q '"valid":true'; then
+          echo "admin password already configured - nothing to do"
+          exit 0
+        fi
+        if curl -fsS -u "admin:admin" "$$API/api/authentication/validate" | grep -q '"valid":true'; then
+          curl -fsS -u "admin:admin" -X POST "$$API/api/users/change_password" \
+            --data-urlencode "login=admin" \
+            --data-urlencode "previousPassword=admin" \
+            --data-urlencode "password=$$NEW" >/dev/null
+          echo "admin password set from secret"
+          exit 0
+        fi
+        echo "ERROR: neither the default nor the configured admin password works" >&2
+        exit 1
+    secrets:
+      - SONAR_ADMIN_PASSWORD
+    depends_on:
+      sonarqube:
+        condition: service_healthy
+
+  sonar-db:
+    image: postgres:16-alpine
+    container_name: sonar-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sonarqube_db
+      POSTGRES_USER: sonarqube
+      POSTGRES_PASSWORD_FILE: /run/secrets/SONAR_JDBC_PASSWORD
+    secrets:
+      - SONAR_JDBC_PASSWORD
+    volumes:
+      - sonar_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonarqube -d sonarqube_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit
+    container_name: mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"        # web inbox; 1025 stays internal
+
+  registry:
+    image: registry:2
+    container_name: registry
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      - registry_data:/var/lib/registry
+
+networks:
+  default:
+    name: eventpro-ci
+
+volumes:
+  jenkins_home:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+  sonar_db_data:
+  registry_data:
+
+secrets:
+  JENKINS_ADMIN_PASSWORD:
+    file: ../secrets/jenkins.password.txt
+  SONAR_JDBC_PASSWORD:
+    file: ../secrets/sonar.db.password.txt
+  SONAR_ADMIN_PASSWORD:
+    file: ../secrets/sonar.admin.password.txt
+  SONAR_TOKEN:
+    file: ../secrets/sonar.token.txt
+  # Jenkins reads this as /run/secrets/GITHUB_DEPLOY_KEY and JCasC turns it into
+  # the github-deploy-key credential; anything not declared here is dropped on
+  # every JCasC reload.
+  GITHUB_DEPLOY_KEY:
+    file: ../secrets/github_deploy_key
