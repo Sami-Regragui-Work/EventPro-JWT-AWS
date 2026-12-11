@@ -112,7 +112,7 @@ abstract class AbstractSecurityIT {
                 .build());
     }
 
-    protected Event aPublishedEvent(Organizer owner) {
+    protected Event aPublishedEvent(User owner) {
         Instant now = this.clock.instant();
         Event event = Event.builder()
                 .title("Event " + this.uniq())
