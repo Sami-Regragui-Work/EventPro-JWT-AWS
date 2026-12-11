@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OpenApiConfig {
-    private static final String BASIC_AUTH = "basicAuth";
+    private static final String BEARER_AUTH = "bearerAuth";
 
     @Bean
     OpenAPI eventProOpenApi() {
@@ -18,11 +18,12 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("EventPro API")
                         .version("1.0"))
-                .addSecurityItem(new SecurityRequirement().addList(OpenApiConfig.BASIC_AUTH))
-                .components(new Components().addSecuritySchemes(OpenApiConfig.BASIC_AUTH,
+                .addSecurityItem(new SecurityRequirement().addList(OpenApiConfig.BEARER_AUTH))
+                .components(new Components().addSecuritySchemes(OpenApiConfig.BEARER_AUTH,
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")
-                                .description("Database-backed HTTP Basic credentials")));
+                                .scheme("bearer")
+                                .bearerFormat("JWT")
+                                .description("JWT access token from POST /api/v1/auth/login")));
     }
 }
