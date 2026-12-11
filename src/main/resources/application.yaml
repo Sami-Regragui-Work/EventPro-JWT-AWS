@@ -8,6 +8,16 @@ app:
     secret: ${JWT_SECRET:}
     access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+  rate-limit:
+    login:
+      limit: 5
+      window: 1m
+    refresh:
+      limit: 10
+      window: 1m
+    register:
+      limit: 5
+      window: 1h
 
 spring:
   profiles:

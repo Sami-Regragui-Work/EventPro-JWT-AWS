@@ -3,8 +3,10 @@ package com.eventpro.config;
 import com.eventpro.repository.UserRepository;
 import com.eventpro.security.JwtAuthenticationFilter;
 import com.eventpro.security.JwtService;
+import com.eventpro.security.RateLimitFilter;
 import com.eventpro.security.RestAccessDeniedHandler;
 import com.eventpro.security.RestAuthenticationEntryPoint;
+import com.eventpro.security.SecurityErrorResponseWriter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +21,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -27,14 +30,15 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties({DevAccountsProperties.class, JwtProperties.class})
+@EnableConfigurationProperties({DevAccountsProperties.class, JwtProperties.class, RateLimitProperties.class})
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             RestAuthenticationEntryPoint entryPoint,
             RestAccessDeniedHandler accessDeniedHandler,
-            JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            RateLimitFilter rateLimitFilter) throws Exception {
         http
                 .httpBasic(basic -> basic
                         .realmName("EventPro")
@@ -46,6 +50,7 @@ public class SecurityConfig {
                 // would protect nothing.
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(this.corsConfigurationSource()))
+                .addFilterBefore(rateLimitFilter, SecurityContextHolderFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, BasicAuthenticationFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(entryPoint)
@@ -87,6 +92,22 @@ public class SecurityConfig {
     @Bean
     JwtAuthenticationFilter jwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         return new JwtAuthenticationFilter(jwtService, userRepository);
+    }
+
+    /**
+     * Runs before the JWT filter: login, refresh and register are public, so the limiter must
+     * reject abusive requests before any authentication or business work happens.
+     */
+    @Bean
+    RateLimitFilter rateLimitFilter(RateLimitProperties properties, SecurityErrorResponseWriter errorResponseWriter) {
+        return new RateLimitFilter(properties, errorResponseWriter);
+    }
+
+    @Bean
+    FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
+        FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     /**

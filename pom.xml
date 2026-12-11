@@ -48,6 +48,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <json.version>20260814</json.version>
         <jjwt.version>0.12.7</jjwt.version>
+        <bucket4j.version>8.23.0</bucket4j.version>
 
         <!-- sonar-maven-plugin derives projectKey/projectName from the Maven model,
              so they must be set here; sonar-project.properties cannot override them. -->
@@ -182,6 +183,16 @@
             <artifactId>flyway-database-postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
+
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -294,6 +305,9 @@
                         <app.database.auto-create>false</app.database.auto-create>
                         <app.dev-accounts.enabled>false</app.dev-accounts.enabled>
                         <app.jwt.secret>eventpro-test-only-jwt-secret-32-bytes-min</app.jwt.secret>
+                        <app.rate-limit.login.limit>10000</app.rate-limit.login.limit>
+                        <app.rate-limit.refresh.limit>10000</app.rate-limit.refresh.limit>
+                        <app.rate-limit.register.limit>10000</app.rate-limit.register.limit>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -313,6 +327,9 @@
                         <app.database.auto-create>false</app.database.auto-create>
                         <app.dev-accounts.enabled>false</app.dev-accounts.enabled>
                         <app.jwt.secret>eventpro-test-only-jwt-secret-32-bytes-min</app.jwt.secret>
+                        <app.rate-limit.login.limit>10000</app.rate-limit.login.limit>
+                        <app.rate-limit.refresh.limit>10000</app.rate-limit.refresh.limit>
+                        <app.rate-limit.register.limit>10000</app.rate-limit.register.limit>
                     </systemPropertyVariables>
                 </configuration>
 <!--                <version>${maven-failsafe-plugin.version}</version>-->
