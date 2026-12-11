@@ -34,6 +34,7 @@ class JwtServiceTest {
 
         Claims claims = Jwts.parser()
                 .verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .clock(() -> java.util.Date.from(NOW))
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
