@@ -1,26 +1,24 @@
 package com.eventpro.security;
 
-import com.eventpro.entity.users.Client;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class BasicAuthChallengeIT extends AbstractSecurityIT {
+class BearerAuthChallengeIT extends AbstractSecurityIT {
 
     @Test
-    void anonymousRequestCarriesABasicChallenge() throws Exception {
+    void anonymousRequestCarriesABearerChallenge() throws Exception {
         this.mockMvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"EventPro\""))
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer realm=\"EventPro\""))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.error").value("Unauthorized"))
@@ -32,22 +30,19 @@ class BasicAuthChallengeIT extends AbstractSecurityIT {
     }
 
     @Test
-    void wrongPasswordAndUnknownUserAreIndistinguishable() throws Exception {
-        Client client = this.aClient();
-
-        MvcResult wrongPassword = this.mockMvc.perform(get("/api/v1/auth/me")
-                        .with(httpBasic(client.getEmail(), ANY_PASSWORD)))
+    void absentAndInvalidTokensAreIndistinguishable() throws Exception {
+        MvcResult absent = this.mockMvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isUnauthorized())
                 .andReturn();
 
-        MvcResult unknownUser = this.mockMvc.perform(get("/api/v1/auth/me")
-                        .with(httpBasic("ghost-" + this.uniq() + "@it.eventpro.dev", ANY_PASSWORD)))
+        MvcResult invalid = this.mockMvc.perform(get("/api/v1/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-token"))
                 .andExpect(status().isUnauthorized())
                 .andReturn();
 
         assertEquals(
-                normalize(wrongPassword.getResponse().getContentAsString()),
-                normalize(unknownUser.getResponse().getContentAsString()));
+                normalize(absent.getResponse().getContentAsString()),
+                normalize(invalid.getResponse().getContentAsString()));
     }
 
     private static String normalize(String body) {

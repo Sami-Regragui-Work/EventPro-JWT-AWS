@@ -36,17 +36,21 @@ class SecurityAccessMatrixIT extends AbstractSecurityIT {
     void t03WrongPasswordIsRejected() throws Exception {
         Client client = this.aClient();
 
-        this.mockMvc.perform(get("/api/v1/auth/me")
-                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
-                                .httpBasic(client.getEmail(), ANY_PASSWORD)))
+        this.mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(client.getEmail(), ANY_PASSWORD)))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void t04UnknownUserIsRejected() throws Exception {
-        this.mockMvc.perform(get("/api/v1/auth/me")
-                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
-                                .httpBasic("ghost-" + this.uniq() + "@it.eventpro.dev", ANY_PASSWORD)))
+        this.mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"ghost-%s@it.eventpro.dev","password":"%s"}
+                                """.formatted(this.uniq(), ANY_PASSWORD)))
                 .andExpect(status().isUnauthorized());
     }
 

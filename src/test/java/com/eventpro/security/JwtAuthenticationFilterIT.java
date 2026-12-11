@@ -33,7 +33,7 @@ class JwtAuthenticationFilterIT extends AbstractSecurityIT {
         this.mockMvc.perform(get("/api/v1/auth/me")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-token"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"EventPro\""))
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer realm=\"EventPro\""))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(401));
     }
@@ -47,11 +47,5 @@ class JwtAuthenticationFilterIT extends AbstractSecurityIT {
         this.mockMvc.perform(get("/api/v1/auth/me")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void basicAuthenticationStillWorks() throws Exception {
-        this.mockMvc.perform(get("/api/v1/auth/me").with(this.as(this.aClient())))
-                .andExpect(status().isOk());
     }
 }

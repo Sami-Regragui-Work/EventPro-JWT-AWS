@@ -14,6 +14,8 @@ import com.eventpro.entity.users.Client;
 import com.eventpro.entity.users.Organizer;
 import com.eventpro.exception.badrequest.ValidationException;
 import com.eventpro.repository.*;
+import com.eventpro.security.JwtService;
+import com.eventpro.security.TestTokens;
 import com.eventpro.service.ReservationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -59,6 +62,7 @@ class ReservationCancelEndpointIT {
     @Autowired RefundRepository refundRepository;
     @Autowired PromotionRepository promotionRepository;
     @Autowired Clock clock;
+    @Autowired JwtService jwtService;
 
     @AfterEach
     void clearData() {
@@ -125,9 +129,9 @@ class ReservationCancelEndpointIT {
         var reservation = this.reservationService.create(client.getId(), ReservationRequests.forEvent(createRequest, event.getId()));
         assertEquals(ReservationStatus.PENDING_PAYMENT, reservation.getStatus());
 
+        String token = TestTokens.accessTokenFor(this.jwtService, client);
         this.mockMvc.perform(post("/api/v1/reservations/{reference}/cancel", reservation.getReference())
-                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic(
-                        client.getEmail(), TestPasswords.PLAIN)))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELED"))
                 .andExpect(jsonPath("$.reference").value(reservation.getReference()));

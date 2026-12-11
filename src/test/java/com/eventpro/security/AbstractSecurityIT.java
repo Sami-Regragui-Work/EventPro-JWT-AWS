@@ -30,6 +30,7 @@ import com.eventpro.repository.TicketRepository;
 import com.eventpro.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -41,8 +42,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
-
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -62,6 +61,7 @@ abstract class AbstractSecurityIT {
     @Autowired protected PromotionRepository promotionRepository;
     @Autowired protected RefreshTokenRepository refreshTokenRepository;
     @Autowired protected Clock clock;
+    @Autowired protected JwtService jwtService;
 
     @AfterEach
     void cleanDatabase() {
@@ -187,7 +187,11 @@ abstract class AbstractSecurityIT {
     }
 
     protected RequestPostProcessor as(User user) {
-        return httpBasic(user.getEmail(), TestPasswords.PLAIN);
+        String token = TestTokens.accessTokenFor(this.jwtService, user);
+        return request -> {
+            request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+            return request;
+        };
     }
 
     protected String uniq() {
