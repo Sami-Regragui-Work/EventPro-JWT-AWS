@@ -30,6 +30,8 @@ services:
     secrets:
       - source: db_password
         target: spring.datasource.password
+      - source: jwt_secret
+        target: app.jwt.secret
 
     ports:
       - "8080:8080"
@@ -41,6 +43,8 @@ services:
 secrets:
   db_password:
     file: ./secrets/db.password.txt
+  jwt_secret:
+    file: ./secrets/jwt.secret.txt
 
 volumes:
   pgdata:

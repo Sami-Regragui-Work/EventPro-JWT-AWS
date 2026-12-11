@@ -51,7 +51,7 @@ The compose stack builds the API image and starts PostgreSQL:
 docker compose up --build
 ```
 
-The API is on `http://localhost:8080` (profile `docker`); the database password is read from `secrets/db.password.txt`. The development accounts above are seeded on first start — they are dev-only, do not reuse these credentials in production.
+The API is on `http://localhost:8080` (profile `docker`); the database password is read from `secrets/db.password.txt` and the JWT secret from `secrets/jwt.secret.txt` (both mounted as Docker secrets, never through `.env`). The development accounts above are seeded on first start — they are dev-only, do not reuse these credentials in production.
 
 ## Security
 
