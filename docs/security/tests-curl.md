@@ -1,6 +1,7 @@
 # EventPro security tests with cURL
 
-All routes are under `/api/v1`. Authentication is HTTP Basic; the API is stateless (no cookie, no CSRF token).
+All routes are under `/api/v1`. Authentication is HTTP Basic (legacy) or a JWT Bearer access token; the API is stateless (no cookie, no CSRF token).
+The JWT secret must be at least 32 bytes: export `JWT_SECRET` before starting the app, otherwise it refuses to start.
 Start the app locally first:
 
 ```bash
@@ -17,6 +18,45 @@ export ADMIN='admin@eventpro.dev:Admin@123'
 export ORGA='orga@eventpro.dev:Orga@123'
 export AGENT='agent@eventpro.dev:Agent@123'
 export CLIENT='client@eventpro.dev:Client@123'
+```
+
+## JWT login / refresh / logout
+
+Login returns a 15-minute access token and an opaque 7-day refresh token. Only a SHA-256 hash of the refresh token is stored, and each refresh rotates the token (the reused one is rejected).
+
+```bash
+# Login -> 200: accessToken, refreshToken, expiresIn, tokenType
+curl -s -X POST "$BASE/api/v1/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email":"client@eventpro.dev","password":"Client@123"}'
+
+# Keep both tokens
+LOGIN=$(curl -s -X POST "$BASE/api/v1/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email":"client@eventpro.dev","password":"Client@123"}')
+export ACCESS=$(printf '%s' "$LOGIN" | jq -r .accessToken)
+export REFRESH=$(printf '%s' "$LOGIN" | jq -r .refreshToken)
+
+# Bearer access token authenticates a protected route -> 200
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $ACCESS" "$BASE/api/v1/auth/me"
+
+# Refresh -> 200 with a new pair
+export NEW_REFRESH=$(curl -s -X POST "$BASE/api/v1/auth/refresh" -H 'Content-Type: application/json' \
+  -d "{\"refreshToken\":\"$REFRESH\"}" | jq -r .refreshToken)
+
+# Reusing the rotated refresh token -> 401
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/v1/auth/refresh" \
+  -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$REFRESH\"}"
+
+# Logout revokes the current refresh token -> 204
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/v1/auth/logout" \
+  -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$NEW_REFRESH\"}"
+
+# Refreshing after logout -> 401
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/v1/auth/refresh" \
+  -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$NEW_REFRESH\"}"
+
+# Wrong password (unknown email behaves the same) -> 401, no user enumeration
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/api/v1/auth/login" \
+  -H 'Content-Type: application/json' -d '{"email":"client@eventpro.dev","password":"Wrong@123"}'
 ```
 
 ## Access matrix (T01 - T13)
@@ -159,4 +199,4 @@ Both 401 bodies are identical for an unknown user and a wrong password (no user 
 curl -s "$BASE/v3/api-docs" | head -c 400
 ```
 
-The document declares the `basicAuth` HTTP Basic scheme; use the Swagger UI **Authorize** button with any account from the table above.
+The document declares the `basicAuth` HTTP Basic scheme; use the Swagger UI **Authorize** button with any account from the table above. Bearer tokens are accepted by the API but are not yet described in the OpenAPI document.
