@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -54,6 +55,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         .message(message)
                         .path(GlobalExceptionHandler.getWebRequestPath(request))
                         .fieldErrors(fieldErrors)
+                        .build()
+        );
+    }
+
+    // 400 for a body Jackson cannot deserialize (malformed JSON, unknown enum value, ...)
+    @Override
+    protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex, @NonNull HttpHeaders headers, @NonNull HttpStatusCode status, @NonNull WebRequest request) {
+        HttpStatus statusBadReq = HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(statusBadReq).body(
+                ErrorResponse.builder()
+                        .timestamp(this.clock.instant())
+                        .status(statusBadReq.value())
+                        .error(statusBadReq.getReasonPhrase())
+                        .message("Malformed request body")
+                        .path(GlobalExceptionHandler.getWebRequestPath(request))
                         .build()
         );
     }

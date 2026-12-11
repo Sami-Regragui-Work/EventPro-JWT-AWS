@@ -95,7 +95,8 @@ class PromotionControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"discountType\":\"MAGIC\",\"discountValue\":10,\"startDate\":\"2026-01-01\",\"endDate\":\"2026-12-31\",\"usageLimit\":100}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Bad Request"));
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Malformed request body"));
     }
 
     @Test
