@@ -10,6 +10,7 @@ import org.mapstruct.*;
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING)
 public interface EventMapper {
     @Mapping(target = "ownerId", source = "owner.id")
+    @Mapping(target = "ownerName", source = "owner.name")
     EventResponse toResponse(Event event);
 
     @Mapping(target = "ownerName", source = "owner.name")

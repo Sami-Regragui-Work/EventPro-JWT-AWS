@@ -19,4 +19,5 @@ public class EventResponse {
     private final EventStatus status;
     private final int capacity;
     private final Long ownerId;
+    private final String ownerName;
 }
