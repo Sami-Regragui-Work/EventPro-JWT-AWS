@@ -1,17 +1,24 @@
 package com.eventpro.config;
 
+import com.eventpro.repository.UserRepository;
+import com.eventpro.security.JwtAuthenticationFilter;
+import com.eventpro.security.JwtService;
 import com.eventpro.security.RestAccessDeniedHandler;
 import com.eventpro.security.RestAuthenticationEntryPoint;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -20,13 +27,14 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties(DevAccountsProperties.class)
+@EnableConfigurationProperties({DevAccountsProperties.class, JwtProperties.class})
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             RestAuthenticationEntryPoint entryPoint,
-            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+            RestAccessDeniedHandler accessDeniedHandler,
+            JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
         http
                 .httpBasic(basic -> basic
                         .realmName("EventPro")
@@ -38,6 +46,7 @@ public class SecurityConfig {
                 // would protect nothing.
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(this.corsConfigurationSource()))
+                .addFilterBefore(jwtAuthenticationFilter, BasicAuthenticationFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
@@ -46,6 +55,8 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/ticket-categories/**").hasAnyRole("ORGANIZER", "ADMIN")
@@ -58,6 +69,36 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/check-in/**").hasAnyRole("AGENT_CONTROLE", "ADMIN")
                         .anyRequest().authenticated());
         return http.build();
+    }
+
+    /**
+     * Spring Boot does not expose an AuthenticationManager bean for the database-backed
+     * UserDetailsService, so the one built from it is published explicitly.
+     */
+    @Bean
+    AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
+    }
+
+    /**
+     * Declared as a bean instead of a component so MVC slice tests do not try to build it.
+     */
+    @Bean
+    JwtAuthenticationFilter jwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+        return new JwtAuthenticationFilter(jwtService, userRepository);
+    }
+
+    /**
+     * The filter is registered in the security chain. This registration disables the
+     * servlet-container registration, otherwise the filter would also run outside the chain and
+     * perform a useless second user lookup per request.
+     */
+    @Bean
+    FilterRegistrationBean<JwtAuthenticationFilter> jwtAuthenticationFilterRegistration(
+            JwtAuthenticationFilter filter) {
+        FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean

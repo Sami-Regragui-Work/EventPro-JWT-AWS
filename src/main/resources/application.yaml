@@ -4,6 +4,10 @@ app:
     name: ${DB_NAME:epa_db}
     url-prefix: jdbc:postgresql://${app.database.host}:${app.database.port}/
     auto-create: false
+  jwt:
+    secret: ${JWT_SECRET:}
+    access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
 
 spring:
   profiles:
