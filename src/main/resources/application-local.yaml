@@ -1,6 +1,10 @@
 spring:
   config:
     import: optional:file:.env[.properties]
+  flyway:
+    # The pre-Flyway dev database is non-empty and already matches V1, so baseline it
+    # instead of trying to re-create the schema. A fresh database still runs V1 normally.
+    baseline-on-migrate: true
 
 app:
   database:
