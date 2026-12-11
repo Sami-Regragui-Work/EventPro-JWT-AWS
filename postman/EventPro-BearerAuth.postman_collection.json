@@ -1,29 +1,243 @@
 {
   "info": {
-    "name": "EventPro - Basic Auth",
-    "description": "HTTP Basic collection for the EventPro API (/api/v1). Import it, start the app locally, adjust the variables, then run the folders in order: public, organizer, client, agent, admin.",
+    "name": "EventPro - Bearer Auth",
+    "description": "Bearer JWT collection for the EventPro API (/api/v1). Import it, start the app locally, adjust the variables, run the four login requests in 00 - Authentication (each stores its role token), then run the folders in order: public, organizer, client, agent, admin.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
-    { "key": "adminEmail", "value": "admin@eventpro.dev" },
-    { "key": "adminPassword", "value": "Admin@123" },
-    { "key": "organizerEmail", "value": "orga@eventpro.dev" },
-    { "key": "organizerPassword", "value": "Orga@123" },
-    { "key": "agentEmail", "value": "agent@eventpro.dev" },
-    { "key": "agentPassword", "value": "Agent@123" },
-    { "key": "clientEmail", "value": "client@eventpro.dev" },
-    { "key": "clientPassword", "value": "Client@123" },
-    { "key": "eventId", "value": "1" },
-    { "key": "ticketCategoryId", "value": "1" },
-    { "key": "reference", "value": "REPLACE_WITH_A_RESERVATION_REFERENCE" },
-    { "key": "idempotencyKey", "value": "REPLACE_WITH_A_PAYMENT_IDEMPOTENCY_KEY" },
-    { "key": "ticketCode", "value": "REPLACE_WITH_A_TICKET_CODE" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@eventpro.dev"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin@123"
+    },
+    {
+      "key": "organizerEmail",
+      "value": "orga@eventpro.dev"
+    },
+    {
+      "key": "organizerPassword",
+      "value": "Orga@123"
+    },
+    {
+      "key": "agentEmail",
+      "value": "agent@eventpro.dev"
+    },
+    {
+      "key": "agentPassword",
+      "value": "Agent@123"
+    },
+    {
+      "key": "clientEmail",
+      "value": "client@eventpro.dev"
+    },
+    {
+      "key": "clientPassword",
+      "value": "Client@123"
+    },
+    {
+      "key": "eventId",
+      "value": "1"
+    },
+    {
+      "key": "ticketCategoryId",
+      "value": "1"
+    },
+    {
+      "key": "reference",
+      "value": "REPLACE_WITH_A_RESERVATION_REFERENCE"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "REPLACE_WITH_A_PAYMENT_IDEMPOTENCY_KEY"
+    },
+    {
+      "key": "ticketCode",
+      "value": "REPLACE_WITH_A_TICKET_CODE"
+    },
+    {
+      "key": "clientToken",
+      "value": ""
+    },
+    {
+      "key": "organizerToken",
+      "value": ""
+    },
+    {
+      "key": "agentToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    }
   ],
   "item": [
     {
       "name": "00 - Authentication",
       "item": [
+        {
+          "name": "Login (client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"clientToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clientEmail}}\",\n  \"password\": \"{{clientPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login (organizer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"organizerToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{organizerEmail}}\",\n  \"password\": \"{{organizerPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login (agent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"agentToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{agentEmail}}\",\n  \"password\": \"{{agentPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"adminToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
         {
           "name": "Who am I (client)",
           "request": {
@@ -31,10 +245,13 @@
             "header": [],
             "url": "{{baseUrl}}/api/v1/auth/me",
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
               ]
             }
           }
@@ -89,19 +306,17 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Postman event\",\n  \"description\": \"Created from the collection\",\n  \"location\": \"Main hall\",\n  \"startDate\": \"2030-06-01T18:00:00Z\",\n  \"salesOpeningDate\": \"2030-01-01T00:00:00Z\",\n  \"salesClosingDate\": \"2030-05-31T18:00:00Z\",\n  \"capacity\": 100\n}"
             },
-            "url": "{{baseUrl}}/api/v1/events",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{organizerEmail}}" },
-                { "key": "password", "value": "{{organizerPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/events"
           }
         },
         {
@@ -109,14 +324,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/organizers/me/events",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{organizerEmail}}" },
-                { "key": "password", "value": "{{organizerPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/organizers/me/events"
           }
         },
         {
@@ -135,19 +343,17 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Standard\",\n  \"unitPrice\": 50.00,\n  \"totalQuantity\": 100,\n  \"maxQuotaPerClient\": 4\n}"
             },
-            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/ticket-categories",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{organizerEmail}}" },
-                { "key": "password", "value": "{{organizerPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/ticket-categories"
           }
         },
         {
@@ -155,14 +361,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/publish",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{organizerEmail}}" },
-                { "key": "password", "value": "{{organizerPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/publish"
           }
         },
         {
@@ -170,17 +369,20 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/organizers/me/dashboard/sales",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{organizerEmail}}" },
-                { "key": "password", "value": "{{organizerPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/organizers/me/dashboard/sales"
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{organizerToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "03 - Client",
@@ -201,19 +403,17 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"eventId\": {{eventId}},\n  \"reservationLines\": [\n    { \"eventTicketCategoryId\": {{ticketCategoryId}}, \"quantity\": 1 }\n  ]\n}"
             },
-            "url": "{{baseUrl}}/api/v1/reservations",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/reservations"
           }
         },
         {
@@ -221,14 +421,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}"
           }
         },
         {
@@ -248,33 +441,24 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment"
           }
         },
         {
           "name": "Confirm payment",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"idempotencyKey\": \"{{idempotencyKey}}\"\n}"
             },
-            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment/confirm",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment/confirm"
           }
         },
         {
@@ -282,14 +466,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/payment"
           }
         },
         {
@@ -297,14 +474,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/cancel",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/cancel"
           }
         },
         {
@@ -312,17 +482,20 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/clients/me",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{clientEmail}}" },
-                { "key": "password", "value": "{{clientPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/clients/me"
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{clientToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "04 - Agent",
@@ -331,22 +504,30 @@
           "name": "Check-in scan",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"{{ticketCode}}\"\n}"
             },
-            "url": "{{baseUrl}}/api/v1/check-in/scan",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{agentEmail}}" },
-                { "key": "password", "value": "{{agentPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/check-in/scan"
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{agentToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "05 - Admin",
@@ -356,14 +537,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/dashboard",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{adminEmail}}" },
-                { "key": "password", "value": "{{adminPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/admin/dashboard"
           }
         },
         {
@@ -371,14 +545,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/dashboard/reservations",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{adminEmail}}" },
-                { "key": "password", "value": "{{adminPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/reservations"
           }
         },
         {
@@ -386,14 +553,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/users",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{adminEmail}}" },
-                { "key": "password", "value": "{{adminPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/admin/users"
           }
         },
         {
@@ -401,14 +561,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/organizers/1",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{adminEmail}}" },
-                { "key": "password", "value": "{{adminPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/admin/organizers/1"
           }
         },
         {
@@ -416,17 +569,20 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/clients/1",
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{adminEmail}}" },
-                { "key": "password", "value": "{{adminPassword}}" }
-              ]
-            }
+            "url": "{{baseUrl}}/api/v1/admin/clients/1"
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      }
     }
   ]
 }
