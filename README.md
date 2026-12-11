@@ -1,11 +1,11 @@
 # EventPro API
 
-Spring Boot REST API for event management: organizers publish events, clients reserve and pay for tickets, agents scan tickets at the door, and administrators get an overview. Access is protected with HTTP Basic and role-based authorization, including ownership checks on every owner-scoped resource.
+Spring Boot REST API for event management: organizers publish events, clients reserve and pay for tickets, agents scan tickets at the door, and administrators get an overview. Access is protected with JWT Bearer tokens and role-based authorization, including ownership checks on every owner-scoped resource.
 
 ## Stack
 
 - Java 25, Spring Boot 4.1
-- Spring Security 7 (HTTP Basic, stateless)
+- Spring Security 7 (JWT Bearer, stateless)
 - Spring Data JPA + PostgreSQL
 - springdoc-openapi (Swagger UI)
 - Testcontainers for integration tests
@@ -55,18 +55,19 @@ The API is on `http://localhost:8080` (profile `docker`); the database password 
 
 ## Security
 
-- **Authentication**: HTTP Basic on every request (except public routes). Sessions are stateless (`SessionCreationPolicy.STATELESS`) and CSRF is disabled because no cookie session exists.
+- **Authentication**: JWT access tokens (15 min) obtained from `POST /api/v1/auth/login`, sent as `Authorization: Bearer <token>`. Refresh tokens rotate on use; sessions are stateless (`SessionCreationPolicy.STATELESS`) and CSRF is disabled because no cookie session exists.
 - **Passwords**: BCrypt hashes stored on `users.password`.
 - **Roles**: `ADMIN`, `ORGANIZER`, `AGENT_CONTROLE`, `CLIENT` (single role per account, derived from the JPA subclass).
+- **Rate limiting**: login 5/min, refresh 10/min, register 5/hour per client IP; over the limit returns `429` with `Retry-After`.
 - **Ownership (BOLA)**: owner-scoped routes do not take an owner id from the path. The caller id comes from the authenticated principal, and services compare it with the resource owner. Foreign resources answer **404** (hidden) rather than 403.
   - Organizers can only update/publish/cancel/end their own events, and only manage their own event ticket categories and promotions. Admin follows the same rule on events (no bypass).
   - Clients can only read, pay and cancel their own reservations. Admin can read client reservations and payments (never initiate/confirm a payment).
 - **Errors**:
-  - `401` with `WWW-Authenticate: Basic realm="EventPro"` and the project `ErrorResponse` JSON body (`timestamp`, `status`, `error`, `message`, `path`).
+  - `401` with `WWW-Authenticate: Bearer realm="EventPro"` and the project `ErrorResponse` JSON body (`timestamp`, `status`, `error`, `message`, `path`).
   - `403` JSON body for authenticated but forbidden requests.
   - Unknown user and wrong password produce identical bodies (no user enumeration).
 - **CORS**: allows `http://localhost:4200` (Angular dev) with `Authorization` and `Content-Type`; exposes `WWW-Authenticate`.
-- **Swagger**: public UI/document, with a declared `basicAuth` HTTP Basic scheme.
+- **Swagger**: public UI/document, with a declared `bearerAuth` HTTP Bearer scheme.
 
 ### Route summary (`/api/v1`)
 
@@ -117,5 +118,5 @@ The suite covers the authorization matrix (one test per route rule), ownership/B
 
 ## Tooling
 
-- Postman collection: `postman/EventPro-BasicAuth.postman_collection.json` — import it, start the app, then run the folders in order (public → organizer → client → agent → admin).
+- Postman collection: `postman/EventPro-BearerAuth.postman_collection.json` — import it, start the app, run the four logins in `00 - Authentication`, then run the folders in order (public → organizer → client → agent → admin).
 - cURL test guide: `docs/security/tests-curl.md` — the T01–T13 access matrix, data setup, ownership checks and error contract.

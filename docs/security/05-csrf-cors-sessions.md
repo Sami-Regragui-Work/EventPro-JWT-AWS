@@ -47,7 +47,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `allowedOrigins` | `http://localhost:4200` | origine du front de dev |
 | `allowedMethods` | GET, POST, PUT, PATCH, DELETE, OPTIONS | usage REST complet |
-| `allowedHeaders` | `Authorization`, `Content-Type` | Basic + JSON |
+| `allowedHeaders` | `Authorization`, `Content-Type` | Bearer + JSON |
 | `exposedHeaders` | `WWW-Authenticate` | le JS peut lire le challenge 401 |
 | `allowCredentials` | non | pas de cookie |
 
@@ -60,7 +60,7 @@ Le préflight `OPTIONS` doit être autorisé même quand la route exige un rôle
 | Création de session | aucune (`STATELESS`) |
 | Cookie | aucun |
 | Contexte de sécurité | recréé à chaque requête |
-| Révocation | par changement de mot de passe côté base (pas de jeton) |
+| Révocation | refresh token révocable ; access token expire en 15 min |
 
 En mode session classique, `SecurityContextHolderFilter` restaure l'`Authentication` depuis la session, et un `JSESSIONID` circule. En mode sans état, ce stockage n'existe pas : chaque requête doit prouver son identité.
 
@@ -68,13 +68,13 @@ En mode session classique, `SecurityContextHolderFilter` restaure l'`Authenticat
 
 - Moins d'état serveur → déploiement horizontal simple.
 - Pas de fixation de session ni de vol de cookie.
-- Coût : le mot de passe (donc BCrypt) est vérifié à chaque requête ; d'où l'importance d'HTTPS et, en production, d'une limitation de débit.
+- Coût : vérification de signature à chaque requête ; BCrypt n'est utilisé qu'au login. HTTPS et limitation de débit restent indispensables.
 
 ## 4. Matrice de décision
 
 | Authentification | Cookie ? | CSRF requis ? | Session ? |
 | --- | --- | --- | --- |
-| Basic (EventPro) | non | non | non |
+| Bearer (EventPro) | non | non | non |
 | Formulaire + session | oui | oui | oui |
 | JWT en cookie | oui | oui | non |
 | JWT en header | non | non | non |

@@ -24,7 +24,7 @@ Les filtres importants pour EventPro :
 
 | Filtre | Rôle |
 | --- | --- |
-| `BasicAuthenticationFilter` | lit l'en-tête `Authorization: Basic …`, authentifie |
+| `JwtAuthenticationFilter` | lit l'en-tête `Authorization: Bearer …`, vérifie le JWT et recharge l'utilisateur |
 | `SecurityContextHolderFilter` | expose le contexte de sécurité de la requête |
 | `AuthorizationFilter` | applique les règles de la `SecurityFilterChain` |
 | `ExceptionTranslationFilter` | convertit les exceptions en 401/403 via les handlers |
@@ -36,17 +36,17 @@ Après authentification, l'`Authentication` (principal + autorités) est stocké
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant F as BasicAuthenticationFilter
-    participant U as DatabaseUserDetailsService
-    participant P as DaoAuthenticationProvider
+    participant F as JwtAuthenticationFilter
+    participant J as JwtService
+    participant U as UserRepository
     participant S as SecurityContextHolder
     participant Ctrl as Contrôleur
 
-    C->>F: GET /api/v1/auth/me + Basic
-    F->>U: loadUserByUsername(email)
+    C->>F: GET /api/v1/auth/me + Bearer
+    F->>J: extractUserId(token)
+    J-->>F: id
+    F->>U: findById(id)
     U-->>F: EventProUserDetails
-    F->>P: authenticate(token)
-    P-->>F: Authentication + ROLE_*
     F->>S: stocke pour la requête
     F->>Ctrl: requête autorisée
     Ctrl->>S: CurrentUser (id, rôle)

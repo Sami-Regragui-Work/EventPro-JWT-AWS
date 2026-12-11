@@ -1,6 +1,6 @@
 # 06 — Form Login
 
-EventPro n'utilise pas le formulaire de connexion : c'est une API REST stateless authentifiée en HTTP Basic. Ce chapitre explique néanmoins le Form Login, par comparaison, car il s'agit du mécanisme par défaut de Spring Security et du modèle le plus courant des applications web rendues côté serveur.
+EventPro n'utilise pas le formulaire de connexion : c'est une API REST stateless authentifiée par jeton Bearer (JWT). Ce chapitre explique néanmoins le Form Login, par comparaison, car il s'agit du mécanisme par défaut de Spring Security et du modèle le plus courant des applications web rendues côté serveur.
 
 ## 1. Fonctionnement
 
@@ -46,30 +46,30 @@ Il faut alors :
 3. accepter les sessions (`SessionCreationPolicy.IF_REQUIRED`, le défaut) ;
 4. penser à la fixation de session (Spring Security la prévient par défaut).
 
-## 3. Basic vs Form Login
+## 3. Bearer vs Form Login
 
-| Critère | Form Login | HTTP Basic |
+| Critère | Form Login | JWT Bearer |
 | --- | --- | --- |
 | Public visé | navigateur humain | client API, SPA, cURL |
 | Session | oui | non |
 | Cookie | `JSESSIONID` | aucun |
 | CSRF | indispensable | sans objet |
-| Déconnexion | bouton + invalidation de session | aucune (identifiants à chaque appel) |
+| Déconnexion | bouton + invalidation de session | révocation du refresh + expiration courte |
 | Erreur d'authentification | redirection vers le formulaire | 401 JSON |
-| Stockage du secret | session serveur | en-tête à chaque requête |
+| Stockage du secret | session serveur | jeton signé dans l'en-tête |
 
 ## 4. Pourquoi pas Form Login dans EventPro
 
 - Le client cible est une **SPA Angular** ou un outil comme Postman/cURL : pas de rendu HTML côté serveur.
 - Le brief exige une API **stateless** ; une page de login et une session contrediraient ce modèle.
 - Les réponses doivent être du **JSON** (`ErrorResponse`), pas des redirections 302.
-- Le front peut gérer l'écran de connexion et envoyer l'en-tête Basic, ou migrer vers un token.
+- Le front gère l'écran de connexion, appelle `POST /auth/login` et envoie le jeton Bearer.
 
 ## 5. Peut-on combiner les deux ?
 
 Oui, mais avec prudence : une API et un back-office web peuvent coexister. On peut par exemple :
 
-- garder Basic (ou un token) pour `/api/**` ;
+- garder le jeton Bearer pour `/api/**` ;
 - ajouter `formLogin` pour un espace d'administration rendu côté serveur ;
 - dans ce cas, **réactiver CSRF** et isoler les sessions.
 
@@ -79,12 +79,12 @@ La configuration actuelle ne le fait pas : une seule chaîne, un seul modèle (s
 
 - Oublier CSRF → `403` sur le `POST /login`.
 - Laisser les redirections par défaut sur une API → clients qui reçoivent du HTML au lieu de JSON.
-- Mélanger sessions et Basic sans comprendre quel filtre s'applique.
+- Mélanger sessions et jeton Bearer sans comprendre quel filtre s'applique.
 - Croire que Form Login chiffre le mot de passe : il ne fait que le transporter ; **HTTPS reste requis**.
 
 ## 7. À retenir
 
 1. Form Login = session + cookie + CSRF + redirections.
-2. Basic = sans état, adapté aux API et aux tests automatisés.
-3. EventPro choisit Basic ; le formulaire n'est décrit ici que comme référence.
+2. Bearer = sans état, adapté aux API et aux tests automatisés.
+3. EventPro choisit le jeton Bearer ; le formulaire n'est décrit ici que comme référence.
 4. Ne jamais mélanger les deux modèles sans une décision de sécurité explicite.

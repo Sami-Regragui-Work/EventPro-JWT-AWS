@@ -15,13 +15,12 @@ public class SecurityConfig {
             RestAuthenticationEntryPoint entryPoint,
             RestAccessDeniedHandler accessDeniedHandler) throws Exception {
         http
-            .httpBasic(basic -> basic
-                .realmName("EventPro")
-                .authenticationEntryPoint(entryPoint))
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(this.corsConfigurationSource()))
+            .addFilterBefore(rateLimitFilter, SecurityContextHolderFilter.class)
+            .addFilterAfter(jwtAuthenticationFilter, SecurityContextHolderFilter.class)
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint(entryPoint)
                 .accessDeniedHandler(accessDeniedHandler))
@@ -31,11 +30,12 @@ public class SecurityConfig {
 }
 ```
 
-## 2. HTTP Basic
+## 2. Authentification Bearer
 
-- `httpBasic(...)` active le `BasicAuthenticationFilter`.
-- `realmName("EventPro")` produit l'en-tête `WWW-Authenticate: Basic realm="EventPro"`, attendu par le brief et les tests cURL.
-- `authenticationEntryPoint(entryPoint)` remplace le point d'entrée par défaut (formulaire/redirection) par notre réponse **401 JSON**.
+- Aucun filtre d'identifiants n'est activé : seuls `POST /api/v1/auth/login` et `/refresh` délivrent des jetons.
+- `JwtAuthenticationFilter` est ajouté après `SecurityContextHolderFilter` ; il vérifie la signature, recharge l'utilisateur et remplit le contexte.
+- `RateLimitFilter` est ajouté avant `SecurityContextHolderFilter` pour limiter login/refresh/register avant toute authentification.
+- `authenticationEntryPoint(entryPoint)` produit le **401 JSON** avec `WWW-Authenticate: Bearer realm="EventPro"`.
 
 ## 3. Sessions sans état
 
@@ -66,7 +66,7 @@ configuration.setAllowedHeaders(List.of("Authorization","Content-Type"));
 configuration.setExposedHeaders(List.of("WWW-Authenticate"));
 ```
 
-- `Authorization` doit être autorisé pour que le navigateur envoie Basic.
+- `Authorization` doit être autorisé pour que le navigateur envoie le jeton Bearer.
 - `WWW-Authenticate` est **exposé** pour que le client JS puisse lire l'en-tête du 401.
 - Pas de `allowCredentials(true)` : sans cookie, inutile, et cela évite d'ouvrir le CORS aux credentials.
 
@@ -124,7 +124,7 @@ PasswordEncoder passwordEncoder() {
 ## 9. Vérification
 
 ```bash
-./mvnw -B -ntp -Dtest=RouteAccessMatrixIT,BasicAuthChallengeIT verify
+./mvnw -B -ntp -Dtest=RouteAccessMatrixIT,BearerAuthChallengeIT verify
 ```
 
 Les tests couvrent chaque règle de la matrice, l'absence de fuite des sous-ressources publiques, et le 401/403 JSON.

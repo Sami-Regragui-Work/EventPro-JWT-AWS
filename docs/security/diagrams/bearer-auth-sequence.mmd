@@ -1,16 +1,14 @@
 sequenceDiagram
     participant C as Client
-    participant B as BasicAuthenticationFilter
-    participant D as DaoAuthenticationProvider
-    participant U as DatabaseUserDetailsService
-    participant E as BCryptPasswordEncoder
+    participant F as JwtAuthenticationFilter
+    participant J as JwtService
+    participant U as UserRepository
+    participant S as SecurityContextHolder
     participant R as Controleur
-    C->>B: Authorization: Basic ...
-    B->>B: decoder email:motdepasse
-    B->>U: loadUserByUsername(email)
-    U-->>B: EventProUserDetails (hash)
-    B->>D: authenticate
-    D->>E: matches(motdepasse, hash)
-    E-->>D: true/false
-    D-->>B: Authentication(ROLE_*)
-    B->>R: requete autorisee
+    C->>F: Authorization: Bearer <jwt>
+    F->>J: extractUserId(token)
+    J-->>F: id (ou vide si invalide)
+    F->>U: findById(id)
+    U-->>F: EventProUserDetails
+    F->>S: Authentication(ROLE_*)
+    F->>R: requete autorisee

@@ -6,8 +6,8 @@ Ce chapitre détaille les briques d'authentification utilisées par EventPro : c
 
 ```mermaid
 flowchart LR
-    U[Requête Basic] --> F[BasicAuthenticationFilter]
-    F --> P[DaoAuthenticationProvider]
+    U[POST /auth/login] --> A[AuthService]
+    A --> P[DaoAuthenticationProvider]
     P --> S[UserDetailsService]
     S --> DB[(users)]
     S --> D[EventProUserDetails]
@@ -107,23 +107,24 @@ La configuration `app.dev-accounts` est validée (`@Valid` sur la liste), donc u
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant BA as BasicAuthenticationFilter
+    participant A as AuthService
     participant DAO as DaoAuthenticationProvider
     participant UDS as DatabaseUserDetailsService
     participant REPO as UserRepository
     participant ENC as BCryptPasswordEncoder
-    participant SCH as SecurityContextHolder
+    participant JWT as JwtService
 
-    C->>BA: Authorization: Basic base64(email:mdp)
-    BA->>DAO: UsernamePasswordAuthenticationToken
+    C->>A: POST /api/v1/auth/login (email, mdp)
+    A->>DAO: UsernamePasswordAuthenticationToken
     DAO->>UDS: loadUserByUsername(email)
     UDS->>REPO: findByEmailIgnoreCase(email)
     REPO-->>UDS: User (hash)
     UDS-->>DAO: EventProUserDetails
     DAO->>ENC: matches(mdp, hash)
     ENC-->>DAO: true
-    DAO-->>BA: Authentication + ROLE_*
-    BA->>SCH: contexte (durée de la requête)
+    DAO-->>A: Authentication + ROLE_*
+    A->>JWT: generateAccessToken(principal)
+    JWT-->>A: accessToken signé (15 min)
 ```
 
 ## 7. Tests associés
