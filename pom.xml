@@ -47,6 +47,7 @@
         <springdoc-openapi-starter-webmvc-ui.version>3.1.1</springdoc-openapi-starter-webmvc-ui.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <json.version>20260814</json.version>
+        <jjwt.version>0.12.7</jjwt.version>
 
         <!-- sonar-maven-plugin derives projectKey/projectName from the Maven model,
              so they must be set here; sonar-project.properties cannot override them. -->
@@ -152,6 +153,24 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
         </dependency>
     </dependencies>
 
@@ -264,6 +283,7 @@
                     <systemPropertyVariables>
                         <app.database.auto-create>false</app.database.auto-create>
                         <app.dev-accounts.enabled>false</app.dev-accounts.enabled>
+                        <app.jwt.secret>eventpro-test-only-jwt-secret-32-bytes-min</app.jwt.secret>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -282,6 +302,7 @@
                     <systemPropertyVariables>
                         <app.database.auto-create>false</app.database.auto-create>
                         <app.dev-accounts.enabled>false</app.dev-accounts.enabled>
+                        <app.jwt.secret>eventpro-test-only-jwt-secret-32-bytes-min</app.jwt.secret>
                     </systemPropertyVariables>
                 </configuration>
 <!--                <version>${maven-failsafe-plugin.version}</version>-->
