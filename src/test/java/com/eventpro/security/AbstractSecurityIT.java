@@ -21,6 +21,7 @@ import com.eventpro.repository.EventRepository;
 import com.eventpro.repository.EventTicketCategoryRepository;
 import com.eventpro.repository.PaymentRepository;
 import com.eventpro.repository.PromotionRepository;
+import com.eventpro.repository.RefreshTokenRepository;
 import com.eventpro.repository.RefundRepository;
 import com.eventpro.repository.ReservationLineRepository;
 import com.eventpro.repository.ReservationRepository;
@@ -59,10 +60,12 @@ abstract class AbstractSecurityIT {
     @Autowired protected TicketRepository ticketRepository;
     @Autowired protected RefundRepository refundRepository;
     @Autowired protected PromotionRepository promotionRepository;
+    @Autowired protected RefreshTokenRepository refreshTokenRepository;
     @Autowired protected Clock clock;
 
     @AfterEach
     void cleanDatabase() {
+        this.refreshTokenRepository.deleteAllInBatch();
         this.refundRepository.deleteAllInBatch();
         this.ticketRepository.deleteAllInBatch();
         this.paymentRepository.deleteAllInBatch();
