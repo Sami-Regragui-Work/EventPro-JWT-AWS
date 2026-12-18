@@ -3,7 +3,7 @@ server:
 
 spring:
   config:
-    import: optional:configtree:/etc/ewhyventpro/secrets/
+    import: optional:configtree:/etc/eventpro/secrets/
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
