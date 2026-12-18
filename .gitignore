@@ -49,3 +49,5 @@ postman/documents/
 postman/flows/
 postman/mocks/
 postman/specs/
+
+*.pem

@@ -1,0 +1,31 @@
+server:
+  port: 8082
+
+spring:
+  config:
+    import: optional:configtree:/etc/ewhyventpro/secrets/
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    enabled: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  database:
+    auto-create: false
+  dev-accounts:
+    enabled: false
