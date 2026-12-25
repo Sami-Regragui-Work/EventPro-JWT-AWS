@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "EventPro - Bearer Auth",
-    "description": "Bearer JWT collection for the EventPro API (/api/v1). Import it, start the app locally, adjust the variables, run the four login requests in 00 - Authentication (each stores its role token), then run the folders in order: public, organizer, client, agent, admin.",
+    "description": "Bearer JWT collection for the EventPro API (/api/v1). Import it, start the app locally, adjust the variables, run the four login requests in 00 - Authentication (each stores its role token), then run the folders in order: public, organizer, client, agent, admin. The final 06 folder is optional and must run after 04 - Agent. Before 04 - Agent, set ticketCode from the database (the API does not return ticket codes): SELECT code FROM tickets ORDER BY id DESC LIMIT 1;. Avoid re-running the login folder within 60 seconds (5 requests/min per IP).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -75,6 +75,14 @@
     },
     {
       "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "organizerId",
+      "value": ""
+    },
+    {
+      "key": "clientId",
       "value": ""
     }
   ],
@@ -470,14 +478,6 @@
           }
         },
         {
-          "name": "Cancel reservation",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/cancel"
-          }
-        },
-        {
           "name": "Client profile",
           "request": {
             "method": "GET",
@@ -515,7 +515,21 @@
               "raw": "{\n  \"code\": \"{{ticketCode}}\"\n}"
             },
             "url": "{{baseUrl}}/api/v1/check-in/scan"
-          }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = pm.collectionVariables.get('ticketCode');",
+                  "if (!code || code === 'REPLACE_WITH_A_TICKET_CODE') {",
+                  "  throw new Error('Set ticketCode from the database first: SELECT code FROM tickets ORDER BY id DESC LIMIT 1;');",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ],
       "auth": {
@@ -553,15 +567,32 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/users"
-          }
+            "url": "{{baseUrl}}/api/v1/admin/users?size=100"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const users = (pm.response.json().content || []);",
+                  "const orgEmail = pm.collectionVariables.get('organizerEmail');",
+                  "const clientEmail = pm.collectionVariables.get('clientEmail');",
+                  "const organizer = users.find(u => u.email === orgEmail) || users.find(u => u.role === 'ORGANIZER');",
+                  "const client = users.find(u => u.email === clientEmail) || users.find(u => u.role === 'CLIENT');",
+                  "if (organizer) pm.collectionVariables.set('organizerId', organizer.id);",
+                  "if (client) pm.collectionVariables.set('clientId', client.id);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Organizer profile (admin)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/organizers/1"
+            "url": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}"
           }
         },
         {
@@ -569,7 +600,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/clients/1"
+            "url": "{{baseUrl}}/api/v1/admin/clients/{{clientId}}"
           }
         }
       ],
@@ -579,6 +610,29 @@
           {
             "key": "token",
             "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "06 - Optional - Cancel reservation",
+      "item": [
+        {
+          "name": "Cancel reservation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/cancel"
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{clientToken}}",
             "type": "string"
           }
         ]

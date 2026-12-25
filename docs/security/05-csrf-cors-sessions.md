@@ -45,7 +45,7 @@ sequenceDiagram
 
 | Réglage | Valeur | Raison |
 | --- | --- | --- |
-| `allowedOrigins` | `http://localhost:4200` | origine du front de dev |
+| `allowedOrigins` | `app.cors.allowed-origins` (`CORS_ALLOWED_ORIGINS`, défaut `http://localhost:4200`) | origine du front, surchargeable par environnement |
 | `allowedMethods` | GET, POST, PUT, PATCH, DELETE, OPTIONS | usage REST complet |
 | `allowedHeaders` | `Authorization`, `Content-Type` | Bearer + JSON |
 | `exposedHeaders` | `WWW-Authenticate` | le JS peut lire le challenge 401 |
@@ -94,7 +94,7 @@ curl -si -X OPTIONS http://localhost:8080/api/v1/events \
   -H 'Access-Control-Request-Method: POST'
 
 # Aucun cookie de session dans la réponse
-curl -si -u 'client@eventpro.dev:Client@123' http://localhost:8080/api/v1/auth/me | grep -i set-cookie
+curl -si http://localhost:8080/api/v1/auth/me | grep -i set-cookie
 ```
 
 Un test automatisé vérifie aussi que les sous-ressources d'événements ne sont pas publiques et que le 401 porte bien `WWW-Authenticate`.
