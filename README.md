@@ -103,14 +103,18 @@ This iteration is the **security one**: compared with the plain API, every route
 ```
 📦 EventPro-JWT-AWS
 ├── ci/                           # Inherited CI stack (Jenkins + SonarQube + Mailpit + registry)
-├── docs/security/                # Security study notes (FR), diagrams, cURL test guide, PDF
+├── docs/
+│   ├── deployment/AWS.md         # AWS runbook: infrastructure, systemd, secrets, redeploy
+│   └── security/                 # Security study notes (FR), diagrams, cURL test guide, PDF
 ├── postman/
-│   └── EventPro-BearerAuth.postman_collection.json
+│   ├── EventPro-BearerAuth.postman_collection.json
+│   ├── EventPro-AWS.postman_environment.json
+│   └── EventPro-Local.postman_environment.json
 ├── src/
 │   ├── main/
 │   │   ├── java/com/eventpro/
 │   │   │   ├── advice/           # GlobalExceptionHandler
-│   │   │   ├── config/           # SecurityConfig, JWT/rate-limit properties, dev-account seeder, OpenAPI
+│   │   │   ├── config/           # SecurityConfig, JWT/rate-limit/CORS properties, dev-account seeder, OpenAPI
 │   │   │   ├── controller/       # REST controllers + ApiPaths (all routes under /api/v1)
 │   │   │   ├── domain/           # CodeGenerator, EventDates, status/role enums
 │   │   │   ├── dto/              # Request/response DTOs (incl. auth)
@@ -122,13 +126,13 @@ This iteration is the **security one**: compared with the plain API, every route
 │   │   │   ├── security/         # JwtService, JwtAuthenticationFilter, RateLimitFilter, CurrentUser, Role…
 │   │   │   └── service/          # Business logic + AuthService / RefreshTokenService
 │   │   └── resources/
-│   │       ├── application.yaml          # Base config (datasource, JWT, rate limits)
+│   │       ├── application.yaml          # Base config (datasource, JWT, CORS, rate limits)
 │   │       ├── application-local.yaml    # Local profile (.env import, dev accounts, auto-create)
 │   │       ├── application-docker.yaml   # Docker profile (compose DB host, secrets, dev accounts)
 │   │       ├── application-prod.yaml     # Prod profile (AWS: port 8082, configtree secrets, hardened)
 │   │       └── db/migration/V1__baseline.sql   # Flyway baseline schema
 │   └── test/java/com/eventpro/   # Unit tests + Testcontainers ITs (incl. security matrix)
-├── .env.example                  # Local-run environment template (DB + JWT_SECRET)
+├── .env.example                  # Local-run environment template (DB, JWT_SECRET, CORS)
 ├── Dockerfile                    # Multi-stage API image (Temurin 25)
 ├── Jenkinsfile                   # Inherited declarative pipeline
 ├── docker-compose.yml            # API + PostgreSQL stack (Docker secrets)
@@ -138,7 +142,7 @@ This iteration is the **security one**: compared with the plain API, every route
 
 **Descriptions:**
 
-- **config/SecurityConfig.java**: the single filter chain — stateless sessions, CSRF off (Bearer tokens, no cookie session), CORS for the Angular dev origin, route rules per role, and the rate-limit/JWT filters wired in order.
+- **config/SecurityConfig.java**: the single filter chain — stateless sessions, CSRF off (Bearer tokens, no cookie session), CORS from `app.cors.allowed-origins`, route rules per role, and the rate-limit/JWT filters wired in order.
 - **security/**: token issuing/verification, the authentication filter, per-IP rate limiting, JSON `401`/`403` handlers, and the `CurrentUser` principal resolution controllers rely on.
 - **docs/security/**: the study material behind this iteration (fundamentals → filter chain → Bearer auth → CSRF/CORS/sessions → providers/encoders), with Mermaid diagrams and a cURL access-matrix guide.
 
@@ -317,9 +321,9 @@ curl -s -X POST $BASE/api/v1/auth/refresh -H 'Content-Type: application/json' \
 | `http://localhost:8080/v3/api-docs` | OpenAPI document (declares the `bearerAuth` scheme) |
 | `http://localhost:8080/actuator/health` | Health check (public; other `/actuator/**` is `ADMIN`-only) |
 
-**Configuration reference** (`src/main/resources/application*.yaml`): profiles are `local` (default; `.env` import, DB host `localhost`, auto-create on, Flyway baseline-on-migrate for pre-Flyway dev databases), `docker` (configtree secrets, DB host `postgres`, auto-create off) and `prod` (AWS: port 8082, `DB_URL`/`DB_USERNAME` env vars, configtree secrets in `/etc/eventpro/secrets/`, Swagger and dev seeder off); `local`/`docker` seed the dev accounts, `prod` does not. Overridable values: `DB_USERNAME` / `DB_PASSWORD` / `DB_NAME`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `app.database.host` / `app.database.port` (point these at any reachable PostgreSQL, e.g. a managed instance — see [AWS Deployment](#aws-deployment)), `SPRING_PROFILES_ACTIVE`, and `server.port` if `8080` is taken (`--server.port=8082`). Rate limits live under `app.rate-limit.*` (login 5/min, refresh 10/min, register 5/hour).
+**Configuration reference** (`src/main/resources/application*.yaml`): profiles are `local` (default; `.env` import, DB host `localhost`, auto-create on, Flyway baseline-on-migrate for pre-Flyway dev databases), `docker` (configtree secrets, DB host `postgres`, auto-create off) and `prod` (AWS: port 8082, `DB_URL`/`DB_USERNAME` env vars, configtree secrets in `/etc/eventpro/secrets/`, Swagger and dev seeder off); `local`/`docker` seed the dev accounts, `prod` does not. Overridable values: `DB_USERNAME` / `DB_PASSWORD` / `DB_NAME`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `CORS_ALLOWED_ORIGINS` (comma-separated list, default `http://localhost:4200`), `app.database.host` / `app.database.port` (point these at any reachable PostgreSQL, e.g. a managed instance — see [AWS Deployment](#aws-deployment)), `SPRING_PROFILES_ACTIVE`, and `server.port` if `8080` is taken (`--server.port=8082`). Rate limits live under `app.rate-limit.*` (login 5/min, refresh 10/min, register 5/hour).
 
-**Manual testing:** import `postman/EventPro-BearerAuth.postman_collection.json`, start the app, run the four logins in `00 - Authentication`, then the folders in order (public → organizer → client → agent → admin). `docs/security/tests-curl.md` documents the full T01–T13 access matrix, refresh rotation, and BOLA checks in cURL form (adapt its passwords to placeholders/your profile file as above).
+**Manual testing:** import postman/EventPro-BearerAuth.postman_collection.json plus both environment files. Local: select EventPro-Local, start the app, skip the Register requests, run the four logins in 00 - Authentication, then the folders in order. AWS: select EventPro-AWS, set baseUrl to http://<EC2_PUBLIC_IP>:8082 and strong client/organizer passwords in Postman only (never commit them), run the two Register requests once (prod seeds no dev accounts; only CLIENT/ORGANIZER can self-register), log in as client and organizer, then run folders 01, 02, 03 and optionally 06 — 04 Agent and 05 Admin are local-only. `docs/security/tests-curl.md` documents the full T01–T13 access matrix, refresh rotation, and BOLA checks in cURL form (adapt its passwords to placeholders/your profile file as above).
 
 **Option C — Run the CI stack (Jenkins/SonarQube/registry/Mailpit):** full step-by-step in [CI/CD Pipeline](#cicd-pipeline) below.
 
@@ -391,7 +395,7 @@ All routes are under `/api/v1`. "Own" means the resource must belong to the auth
 - **Ownership (BOLA)**: owner-scoped routes never take an owner id from the path; the caller id comes from the authenticated principal and services compare it with the resource owner. Foreign resources answer **404** (hidden) rather than 403. Admins follow the same ownership rule on events (no bypass) and cannot create an event on behalf of an organizer.
 - **Rate limiting** (per client IP, Bucket4j): login 5/min, refresh 10/min, register 5/hour — over the limit returns `429` with `Retry-After`.
 - **Error contract**: `401` with `WWW-Authenticate: Bearer realm="EventPro"` and the project `ErrorResponse` JSON (`timestamp`, `status`, `error`, `message`, `path`); `403` JSON for authenticated-but-forbidden; unknown user and wrong password produce identical bodies (no user enumeration).
-- **CORS**: allows `http://localhost:4200` (Angular dev) with `Authorization` and `Content-Type`, exposes `WWW-Authenticate`.
+- **CORS**: allowed origins come from `app.cors.allowed-origins` (default `http://localhost:4200`, overridable with `CORS_ALLOWED_ORIGINS`) with `Authorization` and `Content-Type`; exposes `WWW-Authenticate`.
 - **Secrets**: JWT secret and DB password come from `.env` locally, from Docker secret files under Compose, and from configtree secret files (`/etc/eventpro/secrets/`) in prod — never committed, never environment variables in prod.
 
 ---
@@ -406,23 +410,16 @@ Deployed in **eu-north-1** (Europe, Stockholm):
 | App | Spring Boot JAR in `/opt/eventpro`, systemd service `eventpro`, port **8082**, JVM `-Xms256m -Xmx512m`, `Restart=on-failure` |
 | Database | RDS PostgreSQL, `db.t4g.micro`, **public access off**, encryption at rest, automated backups |
 | Network | App security group: SSH 22 from the admin IP only, 8082 public. RDS security group: 5432 **only from the app security group** |
-| Config | `prod` profile; non-secrets in `/etc/eventpro.env` (root-owned, `640`): `SPRING_PROFILES_ACTIVE`, `DB_URL` (`sslmode=require`), `DB_USERNAME`, JWT expirations |
+| Config | `prod` profile; non-secrets in `/etc/eventpro.env` (root-owned, `640`): `SPRING_PROFILES_ACTIVE`, `DB_URL` (`sslmode=require`), `DB_USERNAME`, JWT expirations, `CORS_ALLOWED_ORIGINS` |
 | Secrets | Secret **files** via Spring configtree (`/etc/eventpro/secrets/spring.datasource.password`, `app.jwt.secret`), owned by the `eventpro` service user, mode `600` — passwords are never environment variables |
 | Hardening | Swagger/OpenAPI disabled in prod (404), no stack traces or error messages in responses, dev-account seeder off, dedicated no-shell service user |
 
 Verified in production: register `201` → login `200` → logout `204`;
 `/v3/api-docs` and `/swagger-ui.html` return `404`.
 
-**Deliberate deviations from the brief** (Java 17 / Spring Boot 3.2.5,
-secrets in the env file): the codebase targets **Java 25 / Spring Boot 4**
-(latest LTS line, same policy as the rest of the project), so EC2 runs
-Corretto 25; and passwords are delivered as **secret files** instead of
-environment variables, which avoids leaking them through process listings
-and child-process environments.
+**Full runbook:** [docs/deployment/AWS.md](docs/deployment/AWS.md) — infrastructure provisioning, host setup, systemd unit, secrets/env files, build/deploy, verification, and current deviations from the brief.
 
-**Redeploy:** `./mvnw clean package` → `scp target/eventpro_api-0.0.1-SNAPSHOT.jar <host>:~/`
-→ move to `/opt/eventpro/`, `chown eventpro:eventpro` → `sudo systemctl restart eventpro`
-→ `journalctl -u eventpro -f` until `Started` / Tomcat on 8082.
+**Quick redeploy:** `JAVA_HOME=~/.jdks/temurin-25.0.5.1 ./mvnw clean verify` → `./mvnw -DskipTests package` → `scp target/eventpro_api-0.0.1-SNAPSHOT.jar <host>:~/` → move to `/opt/eventpro/`, `chown eventpro:eventpro` → `sudo systemctl restart eventpro` → `journalctl -u eventpro -f`.
 
 ---
 
@@ -546,7 +543,7 @@ Reports after a run: Surefire `target/surefire-reports/`, Failsafe `target/fails
 
 **Dev accounts don't log in.** They are seeded only in the `local`/`docker` profiles and only if the email doesn't already exist — if you previously registered e.g. `client@eventpro.dev` yourself, the seeder leaves your account (and your password) untouched. Passwords are in `application-local.yaml` / `application-docker.yaml`, not in this README. In any non-dev deployment set `app.dev-accounts.enabled=false` and don't rely on these accounts.
 
-**Port already in use.** `8080` (app), `5432` (local PostgreSQL), `8081`/`9000`/`8025`/`5000` (CI stack). Override with `--server.port=<port>`, `JENKINS_HTTP_PORT`, or `SONAR_HTTP_PORT` — note `casc.yaml` hard-codes the Jenkins URL as `http://localhost:8081/`. CORS only allows `http://localhost:4200` (Angular dev origin); a frontend on another origin will be blocked by the browser even though `curl` works.
+**Port already in use.** `8080` (app), `5432` (local PostgreSQL), `8081`/`9000`/`8025`/`5000` (CI stack). Override with `--server.port=<port>`, `JENKINS_HTTP_PORT`, or `SONAR_HTTP_PORT` — note `casc.yaml` hard-codes the Jenkins URL as `http://localhost:8081/`. CORS only allows origins configured in `app.cors.allowed-origins` / `CORS_ALLOWED_ORIGINS` (default `http://localhost:4200`); a frontend on another origin will be blocked by the browser even though `curl` works.
 
 **CI stack: Jenkins won't start / pipeline `docker` steps fail.** The host JDK 25 bind mount (`JAVA_HOME`, default `~/.jdks/temurin-25.0.5`, `create_host_path: false`) must exist or Compose errors; socket permission errors mean `DOCKER_GID` doesn't match the host `docker` group (`getent group docker | cut -d: -f3`).
 

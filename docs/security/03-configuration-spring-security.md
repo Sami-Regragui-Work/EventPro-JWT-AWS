@@ -60,12 +60,13 @@ Un attaquant CSRF ne peut pas lire/ajouter l'en-tête `Authorization` d'une vict
 Le CORS est nécessaire car le front Angular (`http://localhost:4200`) est une **autre origine** que l'API.
 
 ```java
-configuration.setAllowedOrigins(List.of("http://localhost:4200"));
+configuration.setAllowedOrigins(corsProperties.allowedOrigins());
 configuration.setAllowedMethods(List.of("GET","POST","PUT","PATCH","DELETE","OPTIONS"));
 configuration.setAllowedHeaders(List.of("Authorization","Content-Type"));
 configuration.setExposedHeaders(List.of("WWW-Authenticate"));
 ```
 
+- Les origines autorisées viennent de `app.cors.allowed-origins` (liste liée par `CorsProperties`, surchargeable via `CORS_ALLOWED_ORIGINS`, défaut `http://localhost:4200`).
 - `Authorization` doit être autorisé pour que le navigateur envoie le jeton Bearer.
 - `WWW-Authenticate` est **exposé** pour que le client JS puisse lire l'en-tête du 401.
 - Pas de `allowCredentials(true)` : sans cookie, inutile, et cela évite d'ouvrir le CORS aux credentials.
