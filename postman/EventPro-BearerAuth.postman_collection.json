@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "EventPro - Bearer Auth",
-    "description": "Bearer JWT collection for the EventPro API (/api/v1). Import it, start the app locally, adjust the variables, run the four login requests in 00 - Authentication (each stores its role token), then run the folders in order: public, organizer, client, agent, admin. The final 06 folder is optional and must run after 04 - Agent. Before 04 - Agent, set ticketCode from the database (the API does not return ticket codes): SELECT code FROM tickets ORDER BY id DESC LIMIT 1;. Avoid re-running the login folder within 60 seconds (5 requests/min per IP).",
+    "description": "Bearer JWT collection for the EventPro API (/api/v1). Pick an environment first: EventPro-Local (http://localhost:8080, seeded dev accounts) or EventPro-AWS (deployed EC2, port 8082). AWS: set baseUrl to http://<EC2_PUBLIC_IP>:8082 in the environment (the IP changes on instance stop/start; there is no Elastic IP/domain), set strong client/organizer passwords in the environment (never commit them), then run the two Register requests in 00 - Authentication once (prod does not seed dev accounts: app.dev-accounts.enabled=false and the seeder is local/docker only; only CLIENT and ORGANIZER can self-register). Then run the client/organizer logins and folders 01, 02, 03 and optionally 06. Folders 04 - Agent and 05 - Admin are local-only in prod terms: no AGENT/ADMIN account exists on AWS and ticketCode must be read from the private RDS database. Local: skip the Register requests, run the four logins in 00, then the folders in order; before 04 set ticketCode from the database (SELECT code FROM tickets ORDER BY id DESC LIMIT 1;). Rate limits per IP: login 5/min, register 5/hour - avoid re-running auth in a loop.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -76,20 +76,104 @@
     {
       "key": "adminToken",
       "value": ""
-    },
-    {
-      "key": "organizerId",
-      "value": ""
-    },
-    {
-      "key": "clientId",
-      "value": ""
     }
   ],
   "item": [
     {
       "name": "00 - Authentication",
       "item": [
+        {
+          "name": "Register client (AWS/prod only, run once)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl') || pm.collectionVariables.get('baseUrl') || '';",
+                  "if (base.includes('REPLACE_') || base.includes('localhost')) {",
+                  "  throw new Error('Register requests are for the AWS/prod environment: set baseUrl to http://<EC2_PUBLIC_IP>:8082 in the EventPro-AWS environment first.');",
+                  "}",
+                  "const pw = pm.environment.get('clientPassword') || '';",
+                  "if (!pw || pw.startsWith('REPLACE_')) {",
+                  "  throw new Error('Set a strong password in the EventPro-AWS environment first (do not commit it).');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Client\",\n  \"email\": \"{{clientEmail}}\",\n  \"password\": \"{{clientPassword}}\",\n  \"role\": \"CLIENT\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register organizer (AWS/prod only, run once)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl') || pm.collectionVariables.get('baseUrl') || '';",
+                  "if (base.includes('REPLACE_') || base.includes('localhost')) {",
+                  "  throw new Error('Register requests are for the AWS/prod environment: set baseUrl to http://<EC2_PUBLIC_IP>:8082 in the EventPro-AWS environment first.');",
+                  "}",
+                  "const pw = pm.environment.get('organizerPassword') || '';",
+                  "if (!pw || pw.startsWith('REPLACE_')) {",
+                  "  throw new Error('Set a strong password in the EventPro-AWS environment first (do not commit it).');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Organizer\",\n  \"email\": \"{{organizerEmail}}\",\n  \"password\": \"{{organizerPassword}}\",\n  \"role\": \"ORGANIZER\",\n  \"organisationName\": \"EventPro Prod Test\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          }
+        },
         {
           "name": "Login (client)",
           "event": [
@@ -169,7 +253,7 @@
           }
         },
         {
-          "name": "Login (agent)",
+          "name": "Login (agent, local only)",
           "event": [
             {
               "listen": "test",
@@ -208,7 +292,7 @@
           }
         },
         {
-          "name": "Login (admin)",
+          "name": "Login (admin, local only)",
           "event": [
             {
               "listen": "test",
@@ -478,6 +562,14 @@
           }
         },
         {
+          "name": "Cancel reservation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/cancel"
+          }
+        },
+        {
           "name": "Client profile",
           "request": {
             "method": "GET",
@@ -498,7 +590,7 @@
       }
     },
     {
-      "name": "04 - Agent",
+      "name": "04 - Agent (local only)",
       "item": [
         {
           "name": "Check-in scan",
@@ -515,21 +607,7 @@
               "raw": "{\n  \"code\": \"{{ticketCode}}\"\n}"
             },
             "url": "{{baseUrl}}/api/v1/check-in/scan"
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const code = pm.collectionVariables.get('ticketCode');",
-                  "if (!code || code === 'REPLACE_WITH_A_TICKET_CODE') {",
-                  "  throw new Error('Set ticketCode from the database first: SELECT code FROM tickets ORDER BY id DESC LIMIT 1;');",
-                  "}"
-                ]
-              }
-            }
-          ]
+          }
         }
       ],
       "auth": {
@@ -544,7 +622,7 @@
       }
     },
     {
-      "name": "05 - Admin",
+      "name": "05 - Admin (local only)",
       "item": [
         {
           "name": "Admin overview",
@@ -567,32 +645,15 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/users?size=100"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const users = (pm.response.json().content || []);",
-                  "const orgEmail = pm.collectionVariables.get('organizerEmail');",
-                  "const clientEmail = pm.collectionVariables.get('clientEmail');",
-                  "const organizer = users.find(u => u.email === orgEmail) || users.find(u => u.role === 'ORGANIZER');",
-                  "const client = users.find(u => u.email === clientEmail) || users.find(u => u.role === 'CLIENT');",
-                  "if (organizer) pm.collectionVariables.set('organizerId', organizer.id);",
-                  "if (client) pm.collectionVariables.set('clientId', client.id);"
-                ]
-              }
-            }
-          ]
+            "url": "{{baseUrl}}/api/v1/admin/users"
+          }
         },
         {
           "name": "Organizer profile (admin)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/organizers/{{organizerId}}"
+            "url": "{{baseUrl}}/api/v1/admin/organizers/1"
           }
         },
         {
@@ -600,7 +661,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/admin/clients/{{clientId}}"
+            "url": "{{baseUrl}}/api/v1/admin/clients/1"
           }
         }
       ],
@@ -610,29 +671,6 @@
           {
             "key": "token",
             "value": "{{adminToken}}",
-            "type": "string"
-          }
-        ]
-      }
-    },
-    {
-      "name": "06 - Optional - Cancel reservation",
-      "item": [
-        {
-          "name": "Cancel reservation",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": "{{baseUrl}}/api/v1/reservations/{{reference}}/cancel"
-          }
-        }
-      ],
-      "auth": {
-        "type": "bearer",
-        "bearer": [
-          {
-            "key": "token",
-            "value": "{{clientToken}}",
             "type": "string"
           }
         ]

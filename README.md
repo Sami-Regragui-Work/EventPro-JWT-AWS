@@ -107,7 +107,9 @@ This iteration is the **security one**: compared with the plain API, every route
 │   ├── deployment/AWS.md         # AWS runbook: infrastructure, systemd, secrets, redeploy
 │   └── security/                 # Security study notes (FR), diagrams, cURL test guide, PDF
 ├── postman/
-│   └── EventPro-BearerAuth.postman_collection.json
+│   ├── EventPro-BearerAuth.postman_collection.json
+│   ├── EventPro-AWS.postman_environment.json
+│   └── EventPro-Local.postman_environment.json
 ├── src/
 │   ├── main/
 │   │   ├── java/com/eventpro/
@@ -321,7 +323,7 @@ curl -s -X POST $BASE/api/v1/auth/refresh -H 'Content-Type: application/json' \
 
 **Configuration reference** (`src/main/resources/application*.yaml`): profiles are `local` (default; `.env` import, DB host `localhost`, auto-create on, Flyway baseline-on-migrate for pre-Flyway dev databases), `docker` (configtree secrets, DB host `postgres`, auto-create off) and `prod` (AWS: port 8082, `DB_URL`/`DB_USERNAME` env vars, configtree secrets in `/etc/eventpro/secrets/`, Swagger and dev seeder off); `local`/`docker` seed the dev accounts, `prod` does not. Overridable values: `DB_USERNAME` / `DB_PASSWORD` / `DB_NAME`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `CORS_ALLOWED_ORIGINS` (comma-separated list, default `http://localhost:4200`), `app.database.host` / `app.database.port` (point these at any reachable PostgreSQL, e.g. a managed instance — see [AWS Deployment](#aws-deployment)), `SPRING_PROFILES_ACTIVE`, and `server.port` if `8080` is taken (`--server.port=8082`). Rate limits live under `app.rate-limit.*` (login 5/min, refresh 10/min, register 5/hour).
 
-**Manual testing:** import `postman/EventPro-BearerAuth.postman_collection.json`, start the app, run the four logins in `00 - Authentication`, then the folders in order (public → organizer → client → agent → admin). Before `04 - Agent`, set `ticketCode` from the database (the API does not return ticket codes): `SELECT code FROM tickets ORDER BY id DESC LIMIT 1;`. The admin profile requests resolve `organizerId` and `clientId` automatically from `List users`. `06 - Optional - Cancel reservation` runs after check-in. Avoid re-running the login folder within 60 seconds (login rate limit is 5/min per IP). `docs/security/tests-curl.md` documents the full T01–T13 access matrix, refresh rotation, and BOLA checks in cURL form (adapt its passwords to placeholders/your profile file as above).
+**Manual testing:** import postman/EventPro-BearerAuth.postman_collection.json plus both environment files. Local: select EventPro-Local, start the app, skip the Register requests, run the four logins in 00 - Authentication, then the folders in order. AWS: select EventPro-AWS, set baseUrl to http://<EC2_PUBLIC_IP>:8082 and strong client/organizer passwords in Postman only (never commit them), run the two Register requests once (prod seeds no dev accounts; only CLIENT/ORGANIZER can self-register), log in as client and organizer, then run folders 01, 02, 03 and optionally 06 — 04 Agent and 05 Admin are local-only. `docs/security/tests-curl.md` documents the full T01–T13 access matrix, refresh rotation, and BOLA checks in cURL form (adapt its passwords to placeholders/your profile file as above).
 
 **Option C — Run the CI stack (Jenkins/SonarQube/registry/Mailpit):** full step-by-step in [CI/CD Pipeline](#cicd-pipeline) below.
 
